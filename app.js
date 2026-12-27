@@ -106,7 +106,7 @@ function props(ids) {
   const all = l.flatMap(x => x.type === 'folder' ? S.under(x.id) : [x]), fs = all.filter(x => x.type === 'file'), ds = all.length - fs.length;
   dialog({
     title: (one ? i.name : `${l.length}개 항목`) + ' 속성', pi: one ? (i.type === 'folder' ? folderIcon(i.id) : fileIcon(i)) : folderIcon(),
-    body: () => h('div', { class: 'ct' }, h('div', { style: 'display:flex;gap:16px;align-items:center;margin-bottom:16px' }, itemPic(i, true, 'pic" style="width:44px'), h('b', { style: 'font-size:14px;overflow-wrap:anywhere' }, one ? i.name : `${l.length}개 항목`)),
+    body: () => h('div', { class: 'ct' }, h('div', { style: 'display:flex;gap:16px;align-items:center;margin-bottom:16px' }, h('div', { style: 'width:44px;height:44px;flex:none;display:grid;place-items:center' }, i.thumb && one ? h('img', { src: i.thumb, alt: '', style: 'max-width:44px;max-height:44px' }) : pic(i.type === 'folder' ? folderIcon(i.id) : fileIcon(i), '')), h('b', { style: 'font-size:14px;overflow-wrap:anywhere' }, one ? i.name : `${l.length}개 항목`)),
       rows([['종류', one ? typeName(i) : '여러 종류'], ['위치', one ? pathOf(i) : ''], ['크기', size(fs.reduce((a, x) => a + (x.size || 0), 0))], (!one || i.type === 'folder') && ['내용', `파일 ${fs.length}, 폴더 ${ds}`], one && ['만든 날짜', when(i.created)], one && ['수정한 날짜', when(i.modified)], one && i.accessed && ['액세스한 날짜', when(i.accessed)], one && i.share && ['공유', '링크로 공유 중']])),
     foot: c => h('button', { class: 'b1 pri', onclick: () => c() }, '확인')
   });
@@ -193,6 +193,7 @@ function render() {
   if (!ready || editing) return;
   for (const t of tabs) while (t.at > 0 && !SPECIAL[t.hist[t.at]] && t.hist[t.at] !== 'cloud' && !(S.items.get(t.hist[t.at]) && S.alive(S.items.get(t.hist[t.at])))) { t.hist.splice(t.at, 1); t.at--; }
   for (const i of [...tab().sel]) if (!S.items.has(i)) tab().sel.delete(i);
+  if (!S.user.photoURL) $('#me').textContent = who()[0].toUpperCase();
   drawTabs(); drawNav(); drawMain(); drawCmd(); drawSide(); drawPane(); drawStat();
 }
 // Selection changes only touch classes, so a double click never loses its target.
@@ -214,7 +215,7 @@ function drawNav() {
   const t = tab(); $('[data-n=back]').disabled = !t.at; $('[data-n=fwd]').disabled = !t.hist[t.at + 1]; $('[data-n=up]').disabled = !upLoc();
   const a = $('#addr'), c = crumbs(); a.classList.remove('edit');
   let vis = small() ? c.slice(-1) : c; const cut = innerWidth < 1100 && vis.length > 4 ? vis.length - 3 : 0; vis = vis.slice(cut);
-  a.replaceChildren(h('button', { class: 'cr', 'aria-label': '위치', onclick: e => menuAt(e.currentTarget, locMenu(['home', 'pc', 'root', ...KID])) }, icon(c[0] === 'home' ? 'home' : 'pane')),
+  a.replaceChildren(h('button', { class: 'cr', 'aria-label': '위치', onclick: e => menuAt(e.currentTarget, locMenu(['home', 'pc', 'root', ...KID])) }, icon({ home: 'home', trash: 'del', gallery: 'photo' }[c[0]] || 'screen')),
     ...vis.flatMap((l, n) => [h('button', { class: 'ch', 'aria-label': '하위 폴더', onclick: e => { const p = n || cut ? c[c.indexOf(l) - 1] : null, s = p ? subs(p) : ['home', 'gallery', 'cloud', 'pc', 'net', 'trash']; menuAt(e.currentTarget, locMenu(s)); } }, icon('right')), h('button', { class: 'cr', 'data-drop': isDir(l) && dirOf(l), onclick: () => go(l) }, h('span', { class: 'ell' }, nameOf(l)))]),
     subs(loc()).length && !small() ? h('button', { class: 'ch', 'aria-label': '하위 폴더', onclick: e => menuAt(e.currentTarget, locMenu(subs(loc()))) }, icon('right')) : '');
   const f = $('#find input'); f.placeholder = nameOf(loc()) + ' 검색'; f.setAttribute('aria-label', f.placeholder); if (document.activeElement !== f) f.value = t.q; $('#find button').innerHTML = ic(t.q ? 'x' : 'search');
@@ -233,7 +234,7 @@ function editAddr() {
 function drawCmd() {
   const s = sel(), n = s.length, lk = locked(s), tr = loc() === 'trash', file1 = n === 1 && S.items.get(s[0]).type === 'file', dir = isDir(loc());
   const b = (i, t, f, off) => h('button', { class: 'cb sq', title: t, 'aria-label': t, disabled: off, onclick: f }, icon(i)), d = (i, t, m, off) => h('button', { class: 'cb', disabled: off, onclick: e => menuAt(e.currentTarget, m()) }, icon(i), h('span', {}, t), icon('down')), v = () => h('span', { class: 'vs' });
-  const tail = [dir || tr ? d('sort', '정렬', sortMenu, !dir) : '', dir || tr ? d('view', '보기', viewMenu) : '', loc() === 'home' ? d('filter', '필터', filterMenu) : '', v(), b('more', '자세히 보기', e => menuAt(e.currentTarget, moreMenu())), h('span', { class: 'sp' }), h('button', { class: 'cb' + (pref.pane ? ' on' : ''), onclick: cmd.pane }, icon('pane'), h('span', {}, '세부 정보'))];
+  const tail = [dir || tr ? d('sort', '정렬', sortMenu, !dir) : '', dir || tr ? d('view', '보기', viewMenu) : '', loc() === 'home' ? d('filter', '필터', filterMenu) : '', dir || tr || loc() === 'home' ? v() : '', b('more', '자세히 보기', e => menuAt(e.currentTarget, moreMenu())), h('span', { class: 'sp' }), h('button', { class: 'cb' + (pref.pane ? ' on' : ''), onclick: cmd.pane }, icon('pane'), h('span', {}, '세부 정보'))];
   const x = $('#cmd').scrollLeft;
   $('#cmd').replaceChildren(...(tr ? [h('button', { class: 'cb', disabled: !trashed().length, onclick: cmd.empty }, icon('del'), h('span', {}, '휴지통 비우기')), h('button', { class: 'cb', disabled: !trashed().length, onclick: () => cmd.restore(n ? s : trashed().map(i => i.id)) }, icon('undo'), h('span', {}, n ? '선택한 항목 복원' : '모든 항목 복원')), v()]
     : [d('new', '새로 만들기', newMenu), d('upload', '업로드', upMenu), v(), b('cut', '잘라내기 (Ctrl+X)', () => cmd.cut(), !n || lk), b('copy', '복사 (Ctrl+C)', () => cmd.copy(), !n), b('paste', '붙여넣기 (Ctrl+V)', () => cmd.paste(), !clip), b('rename', '이름 바꾸기 (F2)', () => cmd.rename(), n !== 1 || lk), b('share', '공유', () => cmd.share(), !file1), b('download', '다운로드', () => cmd.down(), !n), b('del', '삭제 (Delete)', () => cmd.del(), !n || lk), v()]), ...tail);
@@ -301,9 +302,9 @@ function drawPane() {
   const i = S.items.get(s.length === 1 ? s[0] : isDir(loc()) ? loc() : null);
   if (s.length > 1) { const z = s.reduce((a, k) => a + (S.items.get(k).size || 0), 0); return p.replaceChildren(h('div', { class: 'pv' }, pic(fileIcon({ name: '' }), '')), h('h3', {}, `${s.length}개 항목 선택함`), rows([['크기', size(z)]])); }
   if (!i) return p.replaceChildren(h('div', { class: 'pv' }, pic(iconOf(loc()), '')), h('h3', {}, nameOf(loc())), h('p', { style: 'color:var(--tx2)' }, '파일을 하나 선택하면 자세한 정보가 표시됩니다.'));
-  p.replaceChildren(h('div', { class: 'pv' }, i.thumb ? h('img', { src: i.thumb, alt: '' }) : pic(i.type === 'folder' ? folderIcon(i.id) : fileIcon(i), '')), h('h3', {}, i.name),
+  p.replaceChildren(...[h('div', { class: 'pv' }, i.thumb ? h('img', { src: i.thumb, alt: '' }) : pic(i.type === 'folder' ? folderIcon(i.id) : fileIcon(i), '')), h('h3', {}, i.name),
     i.type === 'file' && !i.trashed && h('div', { class: 'pb' }, h('button', { class: 'b1', onclick: () => shareBox(i.id) }, i.share ? '링크 관리' : '공유'), h('button', { class: 'b1', onclick: () => download([i.id]) }, '다운로드')),
-    rows([['종류', typeName(i)], i.type === 'file' ? ['크기', size(i.size)] : ['항목', S.kids(i.id).length + '개'], ['파일 위치', pathOf(i)], ['만든 날짜', when(i.created)], ['수정한 날짜', when(i.modified)], i.share && ['공유', '링크로 공유 중']]));
+    rows([['종류', typeName(i)], i.type === 'file' ? ['크기', size(i.size)] : ['항목', S.kids(i.id).length + '개'], ['파일 위치', pathOf(i)], ['만든 날짜', when(i.created)], ['수정한 날짜', when(i.modified)], i.share && ['공유', '링크로 공유 중']])].filter(Boolean));
 }
 function drawStat() {
   const s = sel(), z = s.reduce((a, i) => a + (S.items.get(i).size || 0), 0), v = viewOf(loc()), ok = isDir(loc()) || loc() === 'trash' || loc() === 'net';

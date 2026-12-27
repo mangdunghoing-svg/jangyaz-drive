@@ -45,7 +45,7 @@ addEventListener('blur', () => closeMenus());
 // rows: '-', {t, i, k, f, off, on, sub, row:[...]}
 export function menu(rows, x, y, level = 0, box) {
   closeMenus(level);
-  const m = h('div', { class: 'menu', role: 'menu' }), hasOn = rows.some(r => r && 'on' in r);
+  const m = h('div', { class: 'menu', role: 'menu' }), hasOn = rows.some(r => r?.t && 'on' in r);
   for (const r of rows) {
     if (!r) continue;
     if (r === '-') { if (m.lastChild && m.lastChild.tagName !== 'HR') m.append(h('hr')); continue; }
@@ -81,6 +81,8 @@ export function dialog({ title, pi, body, foot, cls = '', done }) {
   return shade;
 }
 export const topDialog = () => [...document.querySelectorAll('.shade')].pop();
+// Escape still closes the front window after its focused button was redrawn.
+addEventListener('keydown', e => { const d = topDialog(); if (e.key === 'Escape' && d?.close && !d.contains(e.target)) d.close(); });
 export const ask = (title, head, text, buttons) => new Promise(r => dialog({
   title, done: r, body: () => h('div', { class: 'ct' }, h('h2', {}, head), [].concat(text).map(t => h('p', {}, t))),
   foot: c => buttons.map(([t, v, pri]) => h('button', { class: 'b1' + (pri ? ' pri' : ''), onclick: () => c(v) }, t))
